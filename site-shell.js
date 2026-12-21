@@ -1,5 +1,6 @@
 (() => {
   const home = document.body.dataset.page === "home";
+  const course = document.body.dataset.page === "hitmlgrep";
   const version = new URL(location.href).searchParams.get("version");
   if (home && (version === "dev" || version === "stable")) {
     location.replace("./download.html" + location.search + location.hash);
@@ -27,9 +28,13 @@
           <a href="./" ${home ? 'class="active" aria-current="page"' : ""}>首页</a>
           <details class="nav-group ${home ? "" : "active"}" id="templates-menu" data-menu>
             <summary ${home ? "" : 'aria-current="page"'}>模板下载 <span class="menu-chevron" aria-hidden="true"></span></summary>
-            <div class="popup-surface nav-popover">
-              <a href="./download.html" ${home ? "" : 'aria-current="page"'}>LaTeX 模板</a>
-              <button class="nav-disabled" type="button" disabled>Typst 模板 <span>暂未开放</span></button>
+            <div class="popup-surface nav-popover template-menu">
+              <div role="group" aria-labelledby="latex-heading">
+                <strong id="latex-heading">LaTeX 模板</strong>
+                <a href="./download.html" ${document.body.dataset.page === "download" ? 'aria-current="page"' : ""}>学位论文与报告</a>
+                <a href="./hitmlgrep.html" ${course ? 'aria-current="page"' : ""}>研究生机器学习实验报告</a>
+              </div>
+              <div class="template-pending"><strong>Typst 模板</strong><span>暂未开放</span></div>
             </div>
           </details>
           <details class="nav-group" id="github-menu" data-menu>
