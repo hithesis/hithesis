@@ -370,6 +370,22 @@
 % \hitsetup{csubject={电子信息},esubject={Electronic Information}}
 % \end{latex}
 %
+% 硕博默认提交学位论文（\option{documenttype=thesis}）。提交实践成果时选
+% \option{documenttype=practice}。实践成果仅适用于专业学位，省略
+% \texttt{degreetype} 时自动选用专业学位，显式选择学术学位会报错。
+% \DescribeMacro{cpracticetype}
+% 生成实践成果封面前，按《哈尔滨工业大学研究生实践成果写作指南（理工类）》
+% 表~2 填写具体报告类型，如硕士的“调研报告”、博士的“软件产品报告”。
+% 只填报告名称，不加括号和“专业学位”前缀。专业学位类别仍填在
+% \texttt{csubject} 和 \texttt{esubject} 中。
+% \begin{latex}
+% \documentclass[type=doctor,documenttype=practice]{hithesisbook}
+% \hitsetup{cpracticetype={软件产品报告},
+%           csubject={电子信息},esubject={Electronic Information}}
+% \end{latex}
+% 外封显示“博士实践成果”和“（专业学位软件产品报告）”。内封、页眉、原创性声明、
+% 使用权限及博士答辩决议的标题也随文档类型切换。本科和博士后不受影响。
+%
 % \subsection{中文字体}
 % \label{sec:chinese-fonts}
 % 正确配置中文字体是使用模板的第一步。模板调用 \CTeX\ 宏包，只提供基于
@@ -980,6 +996,9 @@
 % 手工添加索引的方法不推荐，模板中将去除该功能。
 % \subsubsection{授权}
 % \DescribeMacro{\authorization}
+% 实践成果使用专用声明和使用权限，包含行业导师签名栏。
+% 博士实践成果的 \cs{resolution} 生成署名评审空表。匿名评审可按指南附录~7
+% 准备不含评阅人名单的文件，用 \verb|\resolution[scan.pdf]| 插入。
 % 授权页中的签名和日期是需要手写，不需要人工干预。具体示例在 \file{main.tex} 中。
 %\begin{latex}
 % \authorization %授权
@@ -5346,8 +5365,17 @@ delim_1 "\\hspace*{\\fill}"
 \keys_define:nn {hit}
   {
     degreetype .choices:nn = {academic,professional}
-      {\tl_set_eq:NN \l__hit_degree_type_tl \l_keys_choice_tl},
-    degreetype .initial:n = academic
+      {\tl_set_eq:NN \l__hit_degree_type_tl \l_keys_choice_tl}
+  }
+%    \end{macrocode}
+% \changes{v3.2b}{0000/00/00}{硕博可选择提交学位论文或实践成果，按写作指南切换封面、页眉、声明、使用权限和博士答辩决议。}
+%    \begin{macrocode}
+\tl_new:N \l__hit_document_type_tl
+\keys_define:nn {hit}
+  {
+    documenttype .choices:nn = {thesis,practice}
+      {\tl_set_eq:NN \l__hit_document_type_tl \l_keys_choice_tl},
+    documenttype .initial:n = thesis
   }
 \__hit_key_define:nnn{hit}{type}{%
  \__hit_bool_set_false:n {bachelor}
@@ -5638,9 +5666,20 @@ delim_1 "\\hspace*{\\fill}"
 % 全部选项读完后再判断学位层次，允许 type 写在 degreetype 之后。
 \bool_new:N \l__hit_graduate_bool
 \bool_new:N \l__hit_professional_bool
+\bool_new:N \l__hit_practice_bool
 \bool_set:Nn \l__hit_graduate_bool {\l__hit_master_bool || \l__hit_doctor_bool}
+\bool_set:Nn \l__hit_practice_bool
+  {\l__hit_graduate_bool && \str_if_eq_p:Vn \l__hit_document_type_tl {practice}}
+% 未指定学位类型时，学位论文默认学术学位，实践成果只允许专业学位。
+\tl_if_empty:NT \l__hit_degree_type_tl
+  {\tl_set:Ne \l__hit_degree_type_tl
+    {\bool_if:NTF \l__hit_practice_bool {professional}{academic}}}
 \bool_set:Nn \l__hit_professional_bool
   {\l__hit_graduate_bool && \str_if_eq_p:Vn \l__hit_degree_type_tl {professional}}
+\bool_if:nT {\l__hit_practice_bool && !\l__hit_professional_bool}
+  {\ClassError{hithesisbook}
+     {documenttype=practice~requires~degreetype=professional}
+     {Use~documenttype=thesis~for~an~academic~degree.}}
 % Backport the official undergraduate campus mapping from PR #282.
 \bool_if:nT {\__hit_bool_p:n {shenzhen} && \__hit_bool_p:n {bachelor}}
   {\__hit_bool_set_false:n {shenzhen}\__hit_bool_set_true:n {harbin}}
@@ -7701,6 +7740,7 @@ delim_1 "\\hspace*{\\fill}"
 \__hit_info_declare:n{ccosupervisor}%中文行业导师
 \__hit_info_declare:n{caffil}%中文院系
 \__hit_info_declare:n{csubject}%中文专业
+\__hit_info_declare:n{cpracticetype}%实践成果封面的具体报告类型
 \__hit_key_define:nnn {hit} {design}
   {\str_case:nnF {#1}
     {{true}{\__hit_bool_set_true:n {design}}{false}{\__hit_bool_set_false:n {design}}}
@@ -7828,7 +7868,9 @@ delim_1 "\\hspace*{\\fill}"
 
     graduate@cheader = {\__hit_term:n {cschoolname}\__hit_term:n {cxuewei}\__hit_term:n {cthesisname}},
 
-    cdegreeinfo = {\bool_if:NTF \l__hit_professional_bool {专业}{学术}学位论文},
+    cdegreeinfo = {\bool_if:NTF \l__hit_practice_bool
+      {专业学位\g__hit_info_cpracticetype_tl}
+      {\bool_if:NTF \l__hit_professional_bool {专业}{学术}学位论文}},
   }
 \__hit_terms_set:nn {local}
   {
@@ -7949,7 +7991,8 @@ delim_1 "\\hspace*{\\fill}"
   }}
 \__hit_terms_set:nn {local}
   {
-    cthesisname = {学位论文},
+    cthesisname = {\bool_if:NTF \l__hit_practice_bool {实践成果}{学位论文}},
+    ethesisname = {\bool_if:NTF \l__hit_practice_bool {Practice~Report}{Dissertation}},
   }
 
 
@@ -8166,7 +8209,7 @@ delim_1 "\\hspace*{\\fill}"
   {
     resume@etitle = {Resume},
 
-    authorization@ctitle = {哈尔滨工业大学学位论文原创性声明和使用权限},
+    authorization@ctitle = {哈尔滨工业大学\__hit_term:n {cthesisname}原创性声明和使用权限},
 
     authorization@etitle = {Statement~of~copyright~and~Letter~of~authorization},
   }
@@ -8177,9 +8220,11 @@ delim_1 "\\hspace*{\\fill}"
 %    \begin{macrocode}
 \__hit_terms_set:nn {local}
   {
-    resolution@ctitle = {学位论文评阅人、答辩委员会名单及答辩决议},
+    resolution@ctitle = {\__hit_term:n {cthesisname}评阅人、答辩委员会名单及答辩决议},
 
-    resolution@etitle = {List~of~Dissertation~Reviewers~and~Defense~Committee~and~Defense~Resolution},
+    resolution@etitle = {\bool_if:NTF \l__hit_practice_bool
+      {Practice~Report~Reviewers,~Defense~Committee~and~Resolution}
+      {List~of~Dissertation~Reviewers~and~Defense~Committee~and~Defense~Resolution}},
   }
 
 \__hit_terms_set:nn {new}
@@ -8188,13 +8233,15 @@ delim_1 "\\hspace*{\\fill}"
 
     teachersig = {导师签名：},
 
+    industrysig = {行业导师签名：},
+
     frontdate = {日期：},
 
     denotation@ctitle = {物理量名称及符号表},
 
     denotation@etitle = {List~of~physical~quantity~and~symbol},
 
-    authorizationtitle = {学位论文使用权限},
+    authorizationtitle = {\__hit_term:n {cthesisname}使用权限},
   }
 
 \__hit_terms_set:nn {new}
@@ -8258,13 +8305,18 @@ delim_1 "\\hspace*{\\fill}"
 \__hit_terms_set:nn {new}
   {
     authorizationtext = {%
-学位论文是研究生在哈尔滨工业大学攻读学位期间完成的成果，知识产权归属哈尔滨工业大学。学位论文的使用权限如下：~
+\__hit_term:n {cthesisname}是研究生在哈尔滨工业大学攻读学位期间完成的成果，
+知识产权归属哈尔滨工业大学。\__hit_term:n {cthesisname}的使用权限如下：~
 \par
-（1）学校可以采用影印、缩印或其他复制手段保存研究生上交的学位论文，并向国家图书馆报送学位论文；（2）学校可以将学位论文部分或全部内容编入有关数据库进行检索和提供相应阅览服务；（3）研究生毕业后发表与此学位论文研究成果相关的学术论文和其他成果时，应征得导师同意，且第一署名单位为哈尔滨工业大学。~
+（1）学校可以采用影印、缩印或其他复制手段保存研究生上交的\__hit_term:n {cthesisname}，
+并向国家图书馆报送\__hit_term:n {cthesisname}；
+（2）学校可以将\__hit_term:n {cthesisname}部分或全部内容编入有关数据库进行检索和提供相应阅览服务；
+（3）研究生毕业后发表与此\__hit_term:n {cthesisname}\bool_if:NTF \l__hit_graduate_bool {内容}{研究成果}相关的学术论文和其他成果时，
+应征得导师同意，且第一署名单位为哈尔滨工业大学。~
 \par
-保密论文在保密期内遵守有关保密规定，解密后适用于此使用权限规定。~
+保密\bool_if:NTF \l__hit_graduate_bool {\__hit_term:n {cthesisname}}{论文}在保密期内遵守有关保密规定，解密后适用于此使用权限规定。~
 \par
-本人知悉学位论文的使用权限，并将遵守有关规定。},
+本人知悉\__hit_term:n {cthesisname}的使用权限，并将遵守有关规定。},
   }
 %    \end{macrocode}
 %
@@ -8331,14 +8383,24 @@ delim_1 "\\hspace*{\\fill}"
 %    \end{macro}
 %    \begin{macro}{\__hit_term:n {declarename}}
 %    \begin{macrocode}
-    declarename = {学位论文原创性声明},
+    declarename = {\__hit_term:n {cthesisname}原创性声明},
 
 %    \end{macrocode}
 %    \end{macro}
 %    \begin{macro}{\__hit_term:n {declaretext}}
 %    \begin{macrocode}
+    graduate@work = {\bool_if:NTF \l__hit_practice_bool
+      {专业实践工作}{学术研究工作或专业实践工作}},
     declaretext = {%
-本人郑重声明：此处所提交的学位论文《\g__hit_info_ctitle_tl》，是本人在导师指导下，在哈尔滨工业大学攻读学位期间独立进行研究工作所取得的成果，且学位论文中除已标注引用文献的部分外不包含他人完成或已发表的研究成果。对本学位论文的研究工作做出重要贡献的个人和集体，均已在文中以明确方式注明。},
+本人郑重声明：此处所提交的\__hit_term:n {cthesisname}《\g__hit_info_ctitle_tl》，
+是本人在导师指导下，在哈尔滨工业大学攻读学位期间独立进行
+\bool_if:NTF \l__hit_graduate_bool
+  {\__hit_term:n {graduate@work}所取得的成果，且\__hit_term:n {cthesisname}中
+   除已标注引用文献、资料的部分外不包含他人完成或已发表的成果。
+   对本\__hit_term:n {cthesisname}的\__hit_term:n {graduate@work}}
+  {研究工作所取得的成果，且学位论文中除已标注引用文献的部分外不包含他人完成或已发表的研究成果。
+   对本学位论文的研究工作}做出重要贡献的个人和集体，均已在文中以明确方式注明
+\bool_if:NT \l__hit_practice_bool {；对使用AI工具的情况均已在文中以明确方式标注}。},
   }
 %    \end{macrocode}
 %    \end{macro}
@@ -8371,7 +8433,7 @@ delim_1 "\\hspace*{\\fill}"
  {~
  \__hit_terms_set:nn {new}
   {
-    publication@ctitle = {攻读\__hit_term:n {cxuewei} 学位期间发表的论文及其他成果},
+    publication@ctitle = {攻读\__hit_term:n {cxuewei} 学位期间发表的\bool_if:NF \l__hit_graduate_bool {论文及其他}成果},
   }
  }~
 \par
@@ -8398,7 +8460,9 @@ delim_1 "\\hspace*{\\fill}"
 %    \begin{macrocode}
 \__hit_terms_set:nn {new}
   {
-    publication@etitle = {Papers~published~in~the~period~of~\bool_if:cTF {l__hit_master_bool} { master~} { Ph.D.~} education},
+    publication@etitle = {\bool_if:NTF \l__hit_practice_bool
+      {Achievements~during~\bool_if:NTF \l__hit_master_bool {Master's}{Doctoral}~Studies}
+      {Papers~published~in~the~period~of~\bool_if:cTF {l__hit_master_bool} { master~} { Ph.D.~} education}},
   }
 \__hit_terms_set:nn {local}
   {
@@ -9070,7 +9134,7 @@ delim_1 "\\hspace*{\\fill}"
  \parbox[t][1.6cm][t]{\textwidth}{\begin{center}~\end{center}~}~
  \parbox[t][3.5cm][t]{\textwidth}{\xiaoer[1]~
  \begin{center}~
- Dissertation~for~the~{\__hit_term:n {exueweier}}~Degree~\space
+ \__hit_term:n {ethesisname}~for~the~{\__hit_term:n {exueweier}}~Degree~\space
  \end{center}~
  \bool_if:NF \l__hit_fulltime_bool {
  \tl_if_blank:VF \g__hit_info_estudenttype_tl {
@@ -9108,6 +9172,11 @@ delim_1 "\\hspace*{\\fill}"
   { \bool_if:cTF {l__hit_library_bool} { \clearpage } { \cleardoublepage } }
 \cs_set_protected:Npn \makecover
   {
+    \bool_if:NT \l__hit_practice_bool
+      {\tl_if_blank:VT \g__hit_info_cpracticetype_tl
+        {\ClassError{hithesisbook}
+           {Missing~cpracticetype~for~documenttype=practice}
+           {Set~cpracticetype~in~\string\hitsetup~before~\string\makecover.}}}
     \phantomsection
     \pdfbookmark [0] { \g__hit_info_ctitle_tl } { ctitle }
     \xiaosi [1]
@@ -9635,23 +9704,26 @@ delim_1 "\\hspace*{\\fill}"
 \cs_set_nopar:Npn \__hit_authorization_other: {%
  \bool_if:cTF {l__hit_openright_bool} {\cleardoublepage} {\clearpage}
  \__hit_appendix_chapter:w*{\__hit_term:n {authorization@ctitle}}[\__hit_term:n {authorization@etitle}]~
- \xiaosi[1.6]\vspace{\baselineskip}~
+ \bool_if:NTF \l__hit_practice_bool {\xiaosi[1.5]}{\xiaosi[1.6]\vspace{\baselineskip}}~
 \begin{center}\xiaosan\heiti\__hit_term:n {declarename}\end{center}~
 \par\__hit_term:n {declaretext}
 \vspace{\baselineskip}~
 \par\hspace{6em}\__hit_term:n {authorsig}\hfill\__hit_term:n {frontdate}\__hit_term:n {datefill}
-\vspace{2\baselineskip}~
+\vspace{\bool_if:NTF \l__hit_practice_bool {1}{2}\baselineskip}~
 \begin{center}\xiaosan\heiti\__hit_term:n {authorizationtitle}\end{center}~
 \par\__hit_term:n {authorizationtext}
-\vspace{2\baselineskip}~
+\vspace{\bool_if:NTF \l__hit_practice_bool {1}{2}\baselineskip}~
 \par\hspace{6em}\__hit_term:n {authorsig}\hfill\__hit_term:n {frontdate}\__hit_term:n {datefill}
-\bool_if:cTF {l__hit_english_bool} {\vspace{\baselineskip}} {\vspace{2\baselineskip}}
+\bool_if:nTF {\l__hit_english_bool || \l__hit_practice_bool} {\vspace{\baselineskip}} {\vspace{2\baselineskip}}
 %    \end{macrocode}
 %
 % 英文版和中文版这里的间距不一样
 % \changes{v3.0.0}{2020/05/21}{英文版和中文版这里的间距不一样}
 %    \begin{macrocode}
 \par\hspace{6em}\__hit_term:n {teachersig}\hfill\__hit_term:n {frontdate}\__hit_term:n {datefill}
+\bool_if:NT \l__hit_practice_bool
+  {\vspace{\baselineskip}
+   \par\hspace{6em}\__hit_term:n {industrysig}\hfill\__hit_term:n {frontdate}\__hit_term:n {datefill}}
 }
 %    \end{macrocode}
 %    \end{macro}
@@ -9754,7 +9826,31 @@ delim_1 "\\hspace*{\\fill}"
 % \changes{v3.1e}{2025/12/09}{解决了答辩决议只能插入首页的问题。适当调整了插入答辩决议相关代码的缩进。}
 %    \begin{macro}{\resolution}
 % \changes{v3.1e}{2026/01/04}{schrb: 添加星号版本，控制PDF扫描件是否显示页码}
+% 实践成果采用指南附录~7 的署名评审表。论文空表的决议栏含有固定的论文用语。
 %    \begin{macrocode}
+\cs_new_protected:Npn \__hit_practice_resolution:
+  {
+    \wuhao[1.2]\songti
+    \begin{tblr}{
+      width=\linewidth,hlines,vlines,colsep=3pt,
+      colspec={Q[c,wd=1.3em] Q[c,wd=3em] X[c] X[1.3,c] X[2,c] X[1.6,c]},
+      rows={m,ht=8mm},row{13}={abovesep=5pt,belowsep=60mm},
+    }
+    \SetCell[r=4,c=2]{c}评阅人 && 姓名 & {职称\\（是否博导）} & 工作单位 & 所在学科/专业 \\
+    &&&&&\\
+    &&&&&\\
+    &&&&&\\
+    \SetCell[r=8]{c}答辩委员会成员 & 职务 & 姓名 & {职称\\（是否博导）} & 工作单位 & 所在学科/专业 \\
+    & 主席 &&&&\\
+    & \SetCell[r=5]{c}委员 &&&&\\
+    &&&&&\\
+    &&&&&\\
+    &&&&&\\
+    &&&&&\\
+    & 秘书 &&&&\\
+    \SetCell[c=6]{l,t}答辩委员会决议（对实践成果的评语及是否建议授予博士学位等）： &&&&&
+    \end{tblr}
+  }
 \NewDocumentCommand{\resolution}{s~o}{%
 \__hit_bool_if:nTF{doctor}~
 {~
@@ -9762,7 +9858,9 @@ delim_1 "\\hspace*{\\fill}"
  \bool_if:cTF {l__hit_openright_bool} {\cleardoublepage} {\clearpage}
  \__hit_appendix_chapter:w*{\__hit_term:n {resolution@ctitle}}[\__hit_term:n {resolution@etitle}]~
  \begin{center}~
- \includegraphics[width=\textwidth]{figures/empty-resolution.pdf}~
+ \bool_if:NTF \l__hit_practice_bool
+   {\__hit_practice_resolution:}
+   {\includegraphics[width=\textwidth]{figures/empty-resolution.pdf}}~
  \end{center}~
  }{%有文件，读入PDF
  \bool_if:cTF {l__hit_openright_bool} {\cleardoublepage} {\clearpage}%

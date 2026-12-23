@@ -120,9 +120,11 @@ def main():
     assert old_bools == new_bools, 'Boolean names/default declarations changed'
     metadata = re.findall(r'\\hit@def@term\{([^}]+)\}', old) or re.findall(
         r'\\__hit_info_declare:n\s*\{([^}]+)\}', old)
-    # The sole retired field was replaced by the graduate degreetype option.
+    # All fields except the retired student type and the new report type must match.
+    current_metadata = re.findall(r'\\__hit_info_declare:n\s*\{([^}]+)\}', new)
     metadata.remove('cstudenttype')
-    assert metadata == re.findall(r'\\__hit_info_declare:n\s*\{([^}]+)\}', new), 'Metadata keys changed'
+    current_metadata.remove('cpracticetype')
+    assert metadata == current_metadata, 'Metadata keys changed'
     assert (re.findall(r'\\hit@parse@keywords\{([^}]+)\}', old) or re.findall(
         r'\\__hit_keywords_declare:n\s*\{([^}]+)\}', old)) == re.findall(
         r'\\__hit_keywords_declare:n\s*\{([^}]+)\}', new), 'Keyword keys changed'

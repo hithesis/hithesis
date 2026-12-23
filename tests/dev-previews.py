@@ -35,6 +35,7 @@ def text(path):
 def preview_draft(notes, records, format_version):
     descriptions = {
         'graduate-degree': ('调整', '硕博封面按学位类型显示学科或类别，中英文申请学位名称同步切换。'),
+        'graduate-practice': ('新增', '专业学位研究生可提交实践成果，封面显示具体报告类型，声明页包含行业导师签名栏。'),
         'bachelor-capstone': ('新增', '哈尔滨本科综合设计的页眉和声明使用对应名称，并补入人工智能工具使用情况须明确标注的文字。'),
         'pdf-properties': ('新增', '论文信息可用于填写 PDF 标题、作者和关键词。'),
         'beijing-date': ('调整', '自动日期按北京时间换算，跨日时显示对应日期。'),
@@ -52,7 +53,7 @@ def preview_draft(notes, records, format_version):
                          'example_ids': [f'example-{index}'] if note.get('code') else [],
                          'comparison_ids': [record['id']] if record['status'] == 'changed' else []})
     return {'format_version': format_version,
-            'summary': '本次检查了 PDF 属性、日期、URL、两种符号说明、本科综合设计和硕博封面的实际结果。',
+            'summary': '本次检查了 PDF 属性、日期、URL、两种符号说明、本科综合设计、硕博封面和实践成果声明。',
             'message': '本次更新的用法和实际效果见 PDF。', 'sections': sections}
 
 
@@ -76,6 +77,9 @@ def main():
     assert len(records) == len(notes) and all(r['status'] != 'no-reviewed-example' for r in records.values())
     cover = text(args.work / 'previews/graduate-degree-after/main.pdf')
     assert '（专业学位论文）' in cover and '专业学位硕士类别：电子信息' in cover and 'ProfessionalMaster' in cover
+    practice = text(args.work / 'previews/graduate-practice-after/main.pdf')
+    assert '硕士实践成果（专业学位调研报告）' in practice and '专业学位硕士类别：电子信息' in practice
+    assert '实践成果原创性声明和使用权限' in practice and '行业导师签名' in practice
     properties = records['pdf-properties']
     assert properties['status'] == 'no-visual-change', properties
     assert properties['before_properties']['Title'] == '', properties
@@ -91,7 +95,7 @@ def main():
     assert '2026年10月25日' in text(args.work / 'previews/beijing-date-before/main.pdf')
     assert '2026年10月26日' in text(args.work / 'previews/beijing-date-after/main.pdf')
     comparisons = result['comparisons']
-    assert {'example-11', 'example-12', 'beijing-date'} <= {c['id'] for c in comparisons}
+    assert {'example-11', 'example-12', 'beijing-date', 'graduate-degree', 'graduate-practice'} <= {c['id'] for c in comparisons}
     assert not {'keywords', 'english-cover', 'pdf-properties'} & {c['id'] for c in comparisons}
     sheets = {c['ai_image'] for c in comparisons}
     assert len(sheets) <= 2 and all(Path(path).stat().st_size < 3 * 1024 * 1024 for path in sheets)
@@ -115,7 +119,14 @@ def main():
         if name == 'dev-previews':
             return SimpleNamespace(build=lambda *_: result)
         return ai if name == 'dev-ai' else original_load(name)
+    # These fixtures span multiple releases. Keep every changed line from the
+    # same baseline, without context lines, for the mock editor's bounded input.
+    git = ai.git
+    def fixture_diff(*args):
+        assert args[0] == 'diff'
+        return git(*('--unified=0' if arg == '--unified=3' else arg for arg in args))
     with patch.object(report, 'load', side_effect=modules), \
+            patch.object(ai, 'git', side_effect=fixture_diff), \
             patch.object(ai, 'build_opener', return_value=opener), \
             patch.dict(ai.os.environ, {'DEV_REPORT_API_KEY': 'test-only'}):
         built = report.build(info, [], output, ai_required=True)
