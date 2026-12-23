@@ -139,12 +139,20 @@ def test_case(baseline, work, case):
     phase = 'baseline'
     try:
         old, old_probe = compile_case(baseline, work, case, phase)
+        # Preserve the requested campus flags. Graduate layout follows the
+        # corresponding Harbin document, including headers and chapter spacing.
+        layout = old
+        if case['cls'] == 'hithesisbook' and re.search(r'type=(master|doctor),', case['options']):
+            options = re.sub(r'campus=(shenzhen|weihai)', 'campus=harbin', case['options'])
+            if options != case['options']:
+                reference = case | dict(name=case['name'] + '-harbin-layout', options=options)
+                layout, _ = compile_case(baseline, work, reference, phase)
         phase = 'candidate'
         new, new_probe = compile_case(ROOT, work, case, phase)
         assert old_probe == new_probe, ('Option/default/metadata changes', old_probe, new_probe)
         labels = lambda folder: re.findall(r'^\\newlabel.*$', (folder / 'main.aux').read_text(), re.M)
         assert labels(old) == labels(new), 'Standard labels changed'
-        assert signature(old / 'main.pdf') == signature(new / 'main.pdf'), 'PDF text/positions/links changed'
+        assert signature(layout / 'main.pdf') == signature(new / 'main.pdf'), 'PDF text/positions/links changed'
         if case.get('tags'):
             auxiliary = (new / 'main.aux').read_text()
             assert re.search(r'\\numberline\s*\{S\}', auxiliary), 'Custom tag missing from equation index'

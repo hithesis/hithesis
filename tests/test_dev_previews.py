@@ -18,7 +18,7 @@ class DailyPreviewTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location('preview_integration', ROOT / 'tests/dev-previews.py')
         integration = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(integration)
-        notes = json.loads(previews.NOTES.read_text())[-5:]
+        notes = json.loads(previews.NOTES.read_text())[7:]
         cases, _ = previews.plan({'changes': [{'text': note['change']} for note in notes]})
         records = {case['id']: {'id': case['id'], 'change': case['change'], 'status': 'changed'}
                    for case in cases}
@@ -56,10 +56,11 @@ class DailyPreviewTests(unittest.TestCase):
     def test_this_release_covers_all_reviewed_new_features(self):
         import json
         notes = json.loads(previews.NOTES.read_text())
-        changes = [{'text': note['change']} for note in notes[-6:]]
+        changes = [{'text': note['change']} for note in notes[7:]]
         cases, uncovered = previews.plan({'changes': changes})
         self.assertEqual([case['id'] for case in cases],
-                         ['pdf-properties', 'beijing-date', 'url', 'example-11', 'example-12', 'bachelor-capstone'])
+                         ['pdf-properties', 'beijing-date', 'url', 'example-11', 'example-12',
+                          'bachelor-capstone', 'graduate-degree'])
         self.assertEqual(uncovered, [])
 
     def test_unknown_fixture_is_an_error(self):

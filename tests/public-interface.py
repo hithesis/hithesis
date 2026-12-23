@@ -118,9 +118,11 @@ def main():
         r'\\__hit_bool_option:nn\s*\{([^}]+)\}\s*\{([^}]+)\}', old)
     new_bools = re.findall(r'\\__hit_bool_option:nn\s*\{([^}]+)\}\s*\{([^}]+)\}', new)
     assert old_bools == new_bools, 'Boolean names/default declarations changed'
-    assert (re.findall(r'\\hit@def@term\{([^}]+)\}', old) or re.findall(
-        r'\\__hit_info_declare:n\s*\{([^}]+)\}', old)) == re.findall(
-        r'\\__hit_info_declare:n\s*\{([^}]+)\}', new), 'Metadata keys changed'
+    metadata = re.findall(r'\\hit@def@term\{([^}]+)\}', old) or re.findall(
+        r'\\__hit_info_declare:n\s*\{([^}]+)\}', old)
+    # The sole retired field was replaced by the graduate degreetype option.
+    metadata.remove('cstudenttype')
+    assert metadata == re.findall(r'\\__hit_info_declare:n\s*\{([^}]+)\}', new), 'Metadata keys changed'
     assert (re.findall(r'\\hit@parse@keywords\{([^}]+)\}', old) or re.findall(
         r'\\__hit_keywords_declare:n\s*\{([^}]+)\}', old)) == re.findall(
         r'\\__hit_keywords_declare:n\s*\{([^}]+)\}', new), 'Keyword keys changed'
@@ -155,7 +157,7 @@ def main():
             new_public -= added_contracts
         assert old_public == new_public, (filename, 'Public argument contracts changed',
             'missing', old_public - new_public, 'extra', new_public - old_public)
-    print('Legacy declared keys/defaults, metadata and public declarations preserved; added public contracts checked: PASS')
+    print('Declared keys/defaults, metadata migration and public contracts checked: PASS')
 
 
 if __name__ == '__main__':

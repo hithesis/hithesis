@@ -34,6 +34,7 @@ def text(path):
 
 def preview_draft(notes, records, format_version):
     descriptions = {
+        'graduate-degree': ('调整', '硕博封面按学位类型显示学科或类别，中英文申请学位名称同步切换。'),
         'bachelor-capstone': ('新增', '哈尔滨本科综合设计的页眉和声明使用对应名称，并补入人工智能工具使用情况须明确标注的文字。'),
         'pdf-properties': ('新增', '论文信息可用于填写 PDF 标题、作者和关键词。'),
         'beijing-date': ('调整', '自动日期按北京时间换算，跨日时显示对应日期。'),
@@ -51,7 +52,7 @@ def preview_draft(notes, records, format_version):
                          'example_ids': [f'example-{index}'] if note.get('code') else [],
                          'comparison_ids': [record['id']] if record['status'] == 'changed' else []})
     return {'format_version': format_version,
-            'summary': '本次检查了 PDF 属性、日期、URL、两种符号说明和本科综合设计的实际结果。',
+            'summary': '本次检查了 PDF 属性、日期、URL、两种符号说明、本科综合设计和硕博封面的实际结果。',
             'message': '本次更新的用法和实际效果见 PDF。', 'sections': sections}
 
 
@@ -62,7 +63,7 @@ def main():
     args = parser.parse_args()
     args.work.mkdir(parents=True, exist_ok=False)
     previews, report, ai = load('dev-previews'), load('dev-report'), load('dev-ai')
-    notes = json.loads(previews.NOTES.read_text())[-6:]
+    notes = json.loads(previews.NOTES.read_text())[7:]
     commit = ai.git('rev-parse', 'HEAD').strip()
     info = {'label': 'v3.2b-dev.1026', 'version': 'v3.2b', 'published_on': '2026-10-26',
             'build_id': 'dev-20261026-' + commit[:12] + '-1-1', 'commit': commit,
@@ -72,7 +73,9 @@ def main():
             'changes': [{'text': note['change']} for note in notes]}
     result = previews.build(info, args.work / 'previews')
     records = {record['id']: record for record in result['coverage']}
-    assert len(records) == 6 and all(r['status'] != 'no-reviewed-example' for r in records.values())
+    assert len(records) == len(notes) and all(r['status'] != 'no-reviewed-example' for r in records.values())
+    cover = text(args.work / 'previews/graduate-degree-after/main.pdf')
+    assert '（专业学位论文）' in cover and '专业学位硕士类别：电子信息' in cover and 'ProfessionalMaster' in cover
     properties = records['pdf-properties']
     assert properties['status'] == 'no-visual-change', properties
     assert properties['before_properties']['Title'] == '', properties
@@ -129,9 +132,9 @@ def main():
     assert '旧版未定义' in rendered and 'symbols' in rendered and 'eqdenote' in rendered
     assert '此预览由AI比对生成' in rendered
     (args.work / 'results.json').write_text(json.dumps(
-        {'status': 'PASS', 'cases': 6, 'comparisons': len(comparisons), 'ai_images': len(sheets),
+        {'status': 'PASS', 'cases': len(records), 'comparisons': len(comparisons), 'ai_images': len(sheets),
          'report': built['validation']}, ensure_ascii=False, indent=2) + '\n')
-    print('Daily previews: six real cases, metadata evidence, new-command diagnostics and mock AI/PDF flow PASS')
+    print('Daily previews:', len(records), 'real cases, metadata evidence, new-command diagnostics and mock AI/PDF flow PASS')
 
 
 if __name__ == '__main__':
