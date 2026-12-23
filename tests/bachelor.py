@@ -63,11 +63,16 @@ def compile_case(runtime, work, name, options, kind, fontset):
         r'检查页眉名称与声明内容。\backmatter\authorization\end{document}' '\n'
     )
     (folder / 'fixture.tex').write_text(source, encoding='utf-8')
-    with (folder / 'build.txt').open('w', encoding='utf-8') as output:
-        for _ in range(2):
-            subprocess.run(['xelatex', '-interaction=nonstopmode', '-halt-on-error',
-                'fixture.tex'], cwd=folder, stdout=output, stderr=subprocess.STDOUT,
-                check=True, timeout=120)
+    log = folder / 'build.txt'
+    with log.open('w', encoding='utf-8') as output:
+        for run in (1, 2):
+            try:
+                subprocess.run(['xelatex', '-file-line-error', '-interaction=nonstopmode',
+                    '-halt-on-error', 'fixture.tex'], cwd=folder, stdout=output,
+                    stderr=subprocess.STDOUT, check=True, timeout=120)
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+                tail = '\n'.join(log.read_text(encoding='utf-8', errors='replace').splitlines()[-40:])
+                raise RuntimeError(f'{name}: XeLaTeX pass {run} failed ({log})\n{tail}') from error
     pages = []
     with pdfium.PdfDocument(folder / 'fixture.pdf') as document:
         for page in document:
@@ -107,7 +112,7 @@ def compile_case(runtime, work, name, options, kind, fontset):
             assert kind in text, (name, 'Existing campus type')
         else:
             assert '学位论文原创性声明' in text, (name, 'Graduate declaration')
-    print(name + ': PASS')
+    print(name + ': PASS', flush=True)
 
 
 def main():

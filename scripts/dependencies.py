@@ -1,13 +1,20 @@
-"""Install the released wiseref source reproducibly for builds and example bundles."""
+"""Prepare build dependencies and the wiseref runtime for standalone examples."""
 import argparse
 import hashlib
 from pathlib import Path
 import shutil
 import subprocess
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / 'build/dependencies'
 TEXMF = BASE / 'texmf'
+FANDOL_URL = 'https://mirrors.ctan.org/obsolete/fonts/fandol.zip'
+FANDOL_FONTS = (
+    'FandolSong-Regular.otf', 'FandolSong-Bold.otf',
+    'FandolHei-Regular.otf', 'FandolHei-Bold.otf',
+    'FandolKai-Regular.otf', 'FandolFang-Regular.otf',
+)
 COMMIT = 'a2bf5597726c7e954c81f6afb2cb66b2e9334c49'
 URL = f'https://raw.githubusercontent.com/hithesis/wiseref/{COMMIT}/'
 HASHES = {
@@ -22,6 +29,23 @@ def checked(path, name):
     content = path.read_bytes()
     assert hashlib.sha256(content).hexdigest() == HASHES[name], ('Unexpected dependency content', path)
     return content
+
+
+def install_fandol():
+    # CTAN archived Fandol, but CTeX's fontset=fandol still needs all six faces.
+    if subprocess.run(['kpsewhich', *FANDOL_FONTS], stdout=subprocess.DEVNULL).returncode == 0:
+        return
+    archive = BASE / 'source/fandol.zip'
+    if not archive.is_file():
+        archive.write_bytes(subprocess.check_output([
+            'curl', '--fail', '--silent', '--show-error', '--location', '--proto', '=https',
+            '--retry', '3', '--max-time', '120', FANDOL_URL], timeout=500))
+    destination = TEXMF / 'fonts/opentype/public/fandol'
+    destination.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(archive) as fonts:
+        for name in FANDOL_FONTS:
+            (destination / name).write_bytes(fonts.read('fandol/' + name))
+    print(f'Installed Fandol build fonts in {destination}')
 
 
 def install():
@@ -43,6 +67,7 @@ def install():
     destination = TEXMF / 'tex/latex/wiseref'
     destination.mkdir(parents=True, exist_ok=True)
     shutil.copy2(source / 'wiseref.sty', destination / 'wiseref.sty')
+    install_fandol()
     subprocess.run(['mktexlsr', str(TEXMF)], check=True)
     print(f'wiseref v1.2026a source and generated runtime SHA256: PASS ({COMMIT})')
     print(f'TEXMFLOCAL={TEXMF}')
