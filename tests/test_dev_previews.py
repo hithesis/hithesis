@@ -60,7 +60,7 @@ class DailyPreviewTests(unittest.TestCase):
         cases, uncovered = previews.plan({'changes': changes})
         self.assertEqual([case['id'] for case in cases],
                          ['pdf-properties', 'beijing-date', 'url', 'example-11', 'example-12',
-                          'bachelor-capstone', 'graduate-degree'])
+                          'bachelor-capstone', 'graduate-degree', 'graduate-practice'])
         self.assertEqual(uncovered, [])
 
     def test_unknown_fixture_is_an_error(self):

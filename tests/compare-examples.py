@@ -70,6 +70,19 @@ def graduate_reference(old, folder):
 \makeatletter
 \def\hit@csubjecttitle{学科}
 \def\hit@ccosupervisortitle{行业导师}
+% Section 2.4 of both graduate guides uses the same Chinese heading.
+\ifhit@english\else
+\def\hit@publication@ctitle{攻读\hit@cxuewei 学位期间发表的成果}
+\fi
+% Appendix 1 of the graduate thesis writing guide.
+\def\hit@declaretext{本人郑重声明：此处所提交的学位论文《\hit@ctitle》，是本人在导师指导下，在哈尔滨工业大学攻读学位期间独立进行学术研究工作或专业实践工作所取得的成果，且学位论文中除已标注引用文献、资料的部分外不包含他人完成或已发表的成果。对本学位论文的学术研究工作或专业实践工作做出重要贡献的个人和集体，均已在文中以明确方式注明。}
+\def\hit@authorizationtext{学位论文是研究生在哈尔滨工业大学攻读学位期间完成的成果，知识产权归属哈尔滨工业大学。学位论文的使用权限如下：
+\par
+（1）学校可以采用影印、缩印或其他复制手段保存研究生上交的学位论文，并向国家图书馆报送学位论文；（2）学校可以将学位论文部分或全部内容编入有关数据库进行检索和提供相应阅览服务；（3）研究生毕业后发表与此学位论文内容相关的学术论文和其他成果时，应征得导师同意，且第一署名单位为哈尔滨工业大学。
+\par
+保密学位论文在保密期内遵守有关保密规定，解密后适用于此使用权限规定。
+\par
+本人知悉学位论文的使用权限，并将遵守有关规定。}
 \let\OriginalFirstPage\hit@first@titlepage
 \def\hit@first@titlepage{\hit@fulltimefalse\OriginalFirstPage\hit@fulltimetrue}
 \makeatother
@@ -129,7 +142,11 @@ def main():
                     baseline_text=a[0][max(0, index - 100):index + 300],
                     candidate_text=b[0][max(0, index - 100):index + 300]), flush=True)
             assert not different, ('Changed text/character boxes on pages', different)
-            assert before[1] == after[1], 'Links or destinations changed'
+            # A shorter TOC heading also shortens its clickable rectangle.
+            # Require the reference geometry and preserve every original destination.
+            assert expected[1] == after[1], 'Links or destinations differ from reference'
+            assert [(p, *dest) for p, _, *dest in before[1]] == [(p, *dest) for p, _, *dest in after[1]], \
+                'Link targets changed'
             result.update(status='PASS', pages=len(after[0]), links=len(after[1]),
                 candidate_document=str(new / (job + '.pdf')),
                 current_examples_pages=len(compatibility.signature(current / (job + '.pdf'), require_targets=False)[0]),

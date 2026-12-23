@@ -107,6 +107,13 @@ cauthor={张三},eauthor={Zhang San},csubject={电子信息},esubject={Electroni
 \begin{document}\frontmatter
 \begin{cabstract}中文摘要。\end{cabstract}\begin{eabstract}Abstract.\end{eabstract}
 \makecover\end{document}''', 'layout', '1700000000'),
+        'graduate-practice': (r'''\documentclass[fontset=fandol,type=master,documenttype=practice]{hithesisbook}
+\hitsetup{ctitle={电子信息行业调研},ctitlecover={电子信息行业调研},etitle={Electronic Information Survey},
+cauthor={张三},eauthor={Zhang San},csubject={电子信息},esubject={Electronic Information}}
+\ifdefined\cpracticetype\hitsetup{cpracticetype={调研报告}}\fi
+\begin{document}\frontmatter
+\begin{cabstract}中文摘要。\end{cabstract}\begin{eabstract}Abstract.\end{eabstract}
+\makecover\backmatter\authorization\end{document}''', 'layout', '1700000000'),
         'bachelor-capstone': (r'''\documentclass[fontset=fandol,type=bachelor,campus=harbin,bachelortype=capstone]{hithesisbook}
 \hitsetup{ctitle={本科综合设计排版示例}}
 \begin{document}\mainmatter
