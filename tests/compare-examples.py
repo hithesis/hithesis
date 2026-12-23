@@ -49,6 +49,35 @@ def warning_counts(path):
     return result
 
 
+def build_example(folder, job):
+    with (folder / 'regression-build.log').open('w') as output:
+        subprocess.run(['latexmk', '-g', '-xelatex', '-interaction=nonstopmode',
+            '-halt-on-error', job + '.tex'], cwd=folder, stdout=output,
+            stderr=subprocess.STDOUT, check=True, timeout=180)
+
+
+def graduate_reference(old, folder):
+    """Render the approved wording with the old Harbin layout, keeping the original intact."""
+    shutil.copytree(old, folder, ignore=shutil.ignore_patterns(
+        '*.aux', '*.log', '*.fls', '*.fdb_latexmk', '*.synctex.gz'))
+    main = folder / 'thesis.tex'
+    main.write_text(main.read_text().replace('campus=shenzhen', 'campus=harbin'))
+    # The old class hides the doctoral second line for full-time students.
+    # Enable it for the outer cover alone. All typography stays in the old runtime.
+    with (folder / 'front/cover.tex').open('a') as cover:
+        cover.write(r"""
+\cstudenttype{学术学位论文}
+\makeatletter
+\def\hit@csubjecttitle{学科}
+\def\hit@ccosupervisortitle{行业导师}
+\let\OriginalFirstPage\hit@first@titlepage
+\def\hit@first@titlepage{\hit@fulltimefalse\OriginalFirstPage\hit@fulltimetrue}
+\makeatother
+""")
+    build_example(folder, 'thesis')
+    return compatibility.signature(folder / 'thesis.pdf', require_targets=False)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--baseline', type=Path, required=True)
@@ -65,23 +94,21 @@ def main():
         current = ROOT / 'examples' / family
         new = work / family
         try:
-            with (old / 'regression-build.log').open('w') as output:
-                subprocess.run(['latexmk', '-g', '-xelatex', '-interaction=nonstopmode',
-                    '-halt-on-error', job + '.tex'], cwd=old, stdout=output,
-                    stderr=subprocess.STDOUT, check=True, timeout=180)
+            build_example(old, job)
             phase = 'candidate'
             assert (current / (job + '.pdf')).exists(), 'Run make compile-examples first'
-            # Compare the same old document with both runtimes. New examples
-            # are compiled separately and may contain newly added commands.
+            # Migrate only the retired field in the candidate copy of the old book.
             shutil.copytree(old, new, ignore=shutil.ignore_patterns(
                 '*.aux', '*.log', '*.fls', '*.fdb_latexmk', '*.synctex.gz'))
+            if job == 'thesis':
+                cover = new / 'front/cover.tex'
+                source, count = re.subn(r'(?m)^  cstudenttype=\{[^}]*\},.*\n', '', cover.read_text())
+                assert count == 1
+                cover.write_text(source)
             for pattern in ('*.cls', '*.cfg', '*.sty', '*.bst', '*.ist', '*.eps'):
                 for path in ROOT.glob(pattern):
                     shutil.copy2(path, new / path.name)
-            with (new / 'regression-build.log').open('w') as output:
-                subprocess.run(['latexmk', '-g', '-xelatex', '-interaction=nonstopmode',
-                    '-halt-on-error', job + '.tex'], cwd=new, stdout=output,
-                    stderr=subprocess.STDOUT, check=True, timeout=180)
+            build_example(new, job)
             old_warnings = warning_counts(old / (job + '.log'))
             new_warnings = warning_counts(new / (job + '.log'))
             introduced = new_warnings - old_warnings
@@ -91,10 +118,12 @@ def main():
             before = compatibility.signature(old / (job + '.pdf'), require_targets=False)
             after = compatibility.signature(new / (job + '.pdf'), require_targets=False)
             assert len(before[0]) == len(after[0]), ('Page count changed', len(before[0]), len(after[0]))
-            different = [i + 1 for i, (a, b) in enumerate(zip(before[0], after[0])) if a != b]
+            expected = graduate_reference(old, work / 'reference' / family) if job == 'thesis' else before
+            assert len(expected[0]) == len(after[0]), 'Reference page count changed'
+            different = [i + 1 for i, (a, b) in enumerate(zip(expected[0], after[0])) if a != b]
             if different:
                 page = different[0] - 1
-                a, b = before[0][page], after[0][page]
+                a, b = expected[0][page], after[0][page]
                 index = next((i for i, (x, y) in enumerate(zip(a[0], b[0])) if x != y), min(len(a[0]), len(b[0])))
                 print('First page difference:', dict(page=page + 1,
                     baseline_text=a[0][max(0, index - 100):index + 300],

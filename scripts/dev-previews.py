@@ -101,6 +101,12 @@ def snippet(code):
 
 def fixtures():
     return {
+        'graduate-degree': (r'''\documentclass[fontset=fandol,type=master,degreetype=professional]{hithesisbook}
+\hitsetup{ctitle={专业学位封面示例},ctitlecover={专业学位封面示例},etitle={Cover Example},
+cauthor={张三},eauthor={Zhang San},csubject={电子信息},esubject={Electronic Information}}
+\begin{document}\frontmatter
+\begin{cabstract}中文摘要。\end{cabstract}\begin{eabstract}Abstract.\end{eabstract}
+\makecover\end{document}''', 'layout', '1700000000'),
         'bachelor-capstone': (r'''\documentclass[fontset=fandol,type=bachelor,campus=harbin,bachelortype=capstone]{hithesisbook}
 \hitsetup{ctitle={本科综合设计排版示例}}
 \begin{document}\mainmatter
