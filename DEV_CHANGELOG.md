@@ -2,6 +2,16 @@
 
 日期按北京时间的 dev 发布日期归档；同日构建以提交号区分。
 
+## v3.3a-dev.1225 · 2026-12-25
+
+提交：`00e4f39718fc1741ad71cdc2616775ad3a19c61b` · [构建记录](https://github.com/hithesis/hithesis/actions/runs/51790001587)
+
+- 增加哈尔滨本科毕业论文与综合设计类型选项，同步新版原创性声明和使用权限。
+- 三校区硕博论文统一排版，按 degreetype 自动填写封面学位类型、申请学位和学科或类别栏，移除 cstudenttype。
+- 硕博可选择提交学位论文或实践成果，按写作指南切换封面、页眉、声明、使用权限和博士答辩决议。
+
+[本次提交差异](https://github.com/hithesis/hithesis/compare/40ffcae4600254f196e0be4460092315aebaa9d8...b99d41d6c408ab2afde57baae70abd6292e549b7)
+
 ## v3.2b-dev.1027 · 2026-10-27
 
 提交：`40ffcae4600254f196e0be4460092315aebaa9d8` · [构建记录](https://github.com/hithesis/hithesis/actions/runs/40497951248)
